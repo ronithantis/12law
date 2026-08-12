@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מיון קניינים — משחק גרירה</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wood-1:#1e2733;
+    --wood-2:#14202b;
+    --folder:#c99a5f;
+    --folder-dark:#a97d43;
+    --folder-tab:#d4a86b;
+    --sticky:#f5d94a;
+    --sticky-shadow:#d9be2f;
+    --ink:#1b2530;
+    --paper:#f6f1e6;
+    --ok:#2e8b57;
+    --bad:#c0392b;
+    --gold:#e8c56a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Heebo',sans-serif;
+    background:
+      radial-gradient(ellipse at 50% -10%, #2b3a4a 0%, var(--wood-1) 45%, var(--wood-2) 100%);
+    color:var(--paper);
+    min-height:100vh;
+    padding:18px 14px 40px;
+  }
+  .wood-lines{position:fixed;inset:0;pointer-events:none;opacity:.25;
+    background:repeating-linear-gradient(90deg, transparent 0 60px, rgba(0,0,0,.25) 60px 61px);}
+  .wrap{max-width:1080px;margin:0 auto;position:relative;z-index:2}
+
+  header{text-align:center;margin-bottom:14px}
+  h1{font-weight:900;font-size:clamp(26px,5vw,42px);letter-spacing:.5px;
+    text-shadow:0 2px 6px rgba(0,0,0,.5)}
+  h1 .k{color:var(--gold)}
+  .sub{color:#c3d0dd;font-size:15px;margin-top:6px;font-weight:400}
+
+  .hud{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:16px 0 22px}
+  .chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);
+    border-radius:12px;padding:10px 16px;min-width:120px;text-align:center;
+    backdrop-filter:blur(4px)}
+  .chip .lbl{font-size:12px;color:#a9b7c5;font-weight:500}
+  .chip .val{font-size:24px;font-weight:900;color:var(--gold)}
+  .chip.time .val{color:#e8e0cf}
+
+  .btn{cursor:pointer;border:none;border-radius:12px;font-family:inherit;
+    font-weight:700;font-size:15px;padding:11px 22px;transition:transform .1s, filter .2s}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:linear-gradient(180deg,#f5d94a,#e0bd2e);color:#2a2410}
+  .btn.ghost{background:rgba(255,255,255,.08);color:#e8e0cf;border:1px solid rgba(255,255,255,.2)}
+
+  /* Sticky pool */
+  .pool-label{text-align:center;font-size:14px;color:#b7c4d2;margin-bottom:10px;font-weight:500}
+  .pool{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;
+    min-height:96px;margin-bottom:30px;padding:10px}
+  .sticky{
+    background:linear-gradient(160deg,#f8de4d,#f0cf35);
+    color:var(--ink);font-weight:700;font-size:17px;
+    padding:16px 14px;min-width:118px;max-width:180px;text-align:center;
+    border-radius:2px;cursor:grab;user-select:none;position:relative;
+    box-shadow:2px 6px 12px rgba(0,0,0,.45);
+    transition:transform .12s, box-shadow .12s;
+    transform:rotate(var(--rot,-2deg));
+  }
+  .sticky:nth-child(even){--rot:2deg}
+  .sticky:nth-child(3n){--rot:-3deg}
+  .sticky::after{content:'';position:absolute;top:-1px;right:38%;width:26px;height:10px;
+    background:rgba(255,255,255,.35);border-radius:2px}
+  .sticky:hover{transform:rotate(0) scale(1.05);box-shadow:3px 9px 16px rgba(0,0,0,.5);z-index:5}
+  .sticky.dragging{opacity:.45;cursor:grabbing}
+
+  /* Folders */
+  .folders{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .folder{
+    position:relative;padding:44px 14px 20px;border-radius:6px 6px 8px 8px;
+    background:linear-gradient(160deg,var(--folder),var(--folder-dark));
+    box-shadow:0 10px 22px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.15);
+    min-height:230px;transition:transform .12s, box-shadow .12s;
+  }
+  .folder::before{content:'';position:absolute;top:-16px;right:14px;width:44%;height:20px;
+    background:var(--folder-tab);border-radius:8px 8px 0 0;
+    box-shadow:0 -2px 4px rgba(0,0,0,.2)}
+  .folder .name{
+    background:var(--paper);color:#222;font-weight:900;font-size:17px;
+    text-align:center;padding:8px 6px;border-radius:2px;margin-bottom:14px;
+    box-shadow:0 2px 5px rgba(0,0,0,.3);letter-spacing:.3px}
+  .folder .hint{font-size:11.5px;color:#3a2c17;text-align:center;
+    margin-top:-8px;margin-bottom:12px;font-weight:500;opacity:.85}
+  .folder.over{transform:translateY(-4px);
+    box-shadow:0 14px 30px rgba(0,0,0,.6),0 0 0 3px var(--gold)}
+  .drop{min-height:120px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-content:flex-start}
+  .drop .placed{
+    background:#fff;color:#1b2530;font-size:14px;font-weight:700;
+    padding:8px 10px;border-radius:4px;box-shadow:0 2px 5px rgba(0,0,0,.25);
+    animation:pop .25s ease}
+  .drop .placed.wrong{background:#f6d4cf;color:#7a1f16;animation:shake .35s}
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  /* Feedback toast */
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(140%);
+    max-width:520px;width:calc(100% - 32px);background:#fff;color:#222;border-radius:14px;
+    padding:16px 20px;box-shadow:0 12px 34px rgba(0,0,0,.5);z-index:50;
+    transition:transform .35s cubic-bezier(.2,.8,.2,1);border-inline-start:6px solid var(--ok)}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast.err{border-inline-start-color:var(--bad)}
+  .toast .t{font-weight:900;font-size:17px;margin-bottom:4px}
+  .toast.ok .t{color:var(--ok)}
+  .toast.err .t{color:var(--bad)}
+  .toast .d{font-size:14px;line-height:1.5;color:#3a3a3a}
+
+  /* End screen */
+  .overlay{position:fixed;inset:0;background:rgba(10,15,20,.82);backdrop-filter:blur(6px);
+    display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+  .overlay.show{display:flex}
+  .card{background:linear-gradient(160deg,#243444,#18232f);border:1px solid rgba(255,255,255,.15);
+    border-radius:20px;padding:34px 28px;max-width:440px;width:100%;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .card h2{font-size:30px;font-weight:900;margin-bottom:6px;color:var(--gold)}
+  .card .big{font-size:56px;font-weight:900;margin:10px 0;color:#fff}
+  .card .row{display:flex;justify-content:space-around;margin:18px 0;gap:12px}
+  .card .row div{flex:1}
+  .card .row .n{font-size:26px;font-weight:900;color:var(--gold)}
+  .card .row .l{font-size:13px;color:#b7c4d2}
+  .card .msg{font-size:15px;color:#d7e0e9;margin-bottom:20px}
+  .stars{font-size:34px;margin:6px 0 4px;letter-spacing:4px}
+
+  @media(max-width:720px){
+    .folders{grid-template-columns:1fr;gap:22px}
+    .folder{min-height:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wood-lines"></div>
+<div class="wrap">
+  <header>
+    <h1>מיון <span class="k">קניינים</span></h1>
+    <p class="sub">גררו כל מילה לתיקייה המתאימה — דונו וחשבו יחד לפני שאתם מחליטים</p>
+  </header>
+
+  <div class="hud">
+    <div class="chip"><div class="lbl">ניקוד</div><div class="val" id="score">0</div></div>
+    <div class="chip"><div class="lbl">נותרו</div><div class="val" id="left">30</div></div>
+    <div class="chip time"><div class="lbl">זמן</div><div class="val" id="timer">00:00</div></div>
+    <button class="btn ghost" id="reset">משחק חדש</button>
+  </div>
+
+  <p class="pool-label">📌 המילים למיון</p>
+  <div class="pool" id="pool"></div>
+
+  <div class="folders" id="folders"></div>
+</div>
+
+<div class="toast" id="toast">
+  <div class="t" id="toastT"></div>
+  <div class="d" id="toastD"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2>סיימתם! 🎉</h2>
+    <div class="stars" id="stars"></div>
+    <div class="big" id="finalScore">0</div>
+    <div class="row">
+      <div><div class="n" id="fCorrect">0</div><div class="l">תשובות נכונות</div></div>
+      <div><div class="n" id="fTries">0</div><div class="l">טעויות</div></div>
+      <div><div class="n" id="fTime">00:00</div><div class="l">זמן</div></div>
+    </div>
+    <p class="msg" id="fMsg"></p>
+    <button class="btn primary" id="again">שחקו שוב</button>
+  </div>
+</div>
+
+<script>
+const CATS = {
+  spirit: {
+    name: "קניין רוחני",
+    hint: "יצירות ורעיונות — לא ניתן לגעת בהם",
+    why: "קניין רוחני מגן על יצירות של המחשבה — משהו שאדם המציא, כתב, עיצב או הלחין. אי אפשר להחזיק אותו ביד, אבל יש לו בעלים וזכויות."
+  },
+  land: {
+    name: "זכויות במקרקעין",
+    hint: "קרקע ומבנים המחוברים לאדמה",
+    why: "מקרקעין הם קרקע וכל מה שבנוי ומחובר אליה בקביעות. אי אפשר להזיז אותם ממקום למקום."
+  },
+  goods: {
+    name: "קניין מוחשי (נייד)",
+    hint: "חפצים שאפשר לגעת בהם ולהזיז",
+    why: "קניין מוחשי נייד הוא חפץ פיזי שאפשר לגעת בו, להחזיק ולהעביר ממקום למקום."
+  }
+};
+
+const WORDS = [
+  // רוחני
+  {w:"לוגו של חברה", c:"spirit"},
+  {w:"שיר", c:"spirit"},
+  {w:"אפליקציה שכתבתם", c:"spirit"},
+  {w:"סימן מסחרי (מותג)", c:"spirit"},
+  {w:"פטנט על המצאה", c:"spirit"},
+  {w:"ספר שכתבתם", c:"spirit"},
+  {w:"מתכון סודי", c:"spirit"},
+  {w:"סרטון שערכתם", c:"spirit"},
+  {w:"ציור דיגיטלי", c:"spirit"},
+  {w:"רעיון לעסק", c:"spirit"},
+  // מקרקעין
+  {w:"דירה", c:"land"},
+  {w:"בית פרטי", c:"land"},
+  {w:"חלקת אדמה", c:"land"},
+  {w:"מגרש חנייה", c:"land"},
+  {w:"חנות במרכז מסחרי", c:"land"},
+  {w:"פרדס", c:"land"},
+  {w:"בניין משרדים", c:"land"},
+  {w:"גינה של הבית", c:"land"},
+  {w:"מחסן מחובר לקרקע", c:"land"},
+  {w:"שדה חקלאי", c:"land"},
+  // מוחשי נייד
+  {w:"סמארטפון", c:"goods"},
+  {w:"אופני הרים", c:"goods"},
+  {w:"רכב", c:"goods"},
+  {w:"מחשב נייד", c:"goods"},
+  {w:"ספר מודפס", c:"goods"},
+  {w:"כדורגל", c:"goods"},
+  {w:"גיטרה", c:"goods"},
+  {w:"מפתח", c:"goods"},
+  {w:"תיק בית ספר", c:"goods"},
+  {w:"אופניים חשמליים", c:"goods"}
+];
+
+let score=0, remaining=WORDS.length, tries=0, correctCount=0;
+let startTime=null, timerId=null, dragEl=null;
+
+const $ = id => document.getElementById(id);
+const pool = $("pool"), foldersEl = $("folders");
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a;}
+
+function buildFolders(){
+  foldersEl.innerHTML="";
+  Object.entries(CATS).forEach(([key,c])=>{
+    const f=document.createElement("div");
+    f.className="folder"; f.dataset.cat=key;
+    f.innerHTML=`<div class="name">${c.name}</div><div class="hint">${c.hint}</div><div class="drop"></div>`;
+    f.addEventListener("dragover",e=>{e.preventDefault();f.classList.add("over");});
+    f.addEventListener("dragleave",()=>f.classList.remove("over"));
+    f.addEventListener("drop",e=>{e.preventDefault();f.classList.remove("over");handleDrop(f,key);});
+    foldersEl.appendChild(f);
+  });
+}
+
+function buildPool(){
+  pool.innerHTML="";
+  shuffle([...WORDS]).forEach(item=>{
+    const s=document.createElement("div");
+    s.className="sticky"; s.textContent=item.w;
+    s.draggable=true; s.dataset.cat=item.c; s.dataset.word=item.w;
+    s.addEventListener("dragstart",()=>{dragEl=s;s.classList.add("dragging");if(!startTime)startTimer();});
+    s.addEventListener("dragend",()=>s.classList.remove("dragging"));
+    // touch support
+    addTouch(s);
+    pool.appendChild(s);
+  });
+}
+
+function handleDrop(folder,catKey){
+  if(!dragEl) return;
+  const correct = dragEl.dataset.cat===catKey;
+  tries += correct?0:1;
+  if(correct){
+    correctCount++; score+=10; remaining--;
+    const p=document.createElement("div");
+    p.className="placed"; p.textContent=dragEl.dataset.word;
+    folder.querySelector(".drop").appendChild(p);
+    dragEl.remove();
+    updateHUD();
+    const info=CATS[catKey];
+    showToast(true,"נכון! 🎯",info.why);
+    if(remaining===0) endGame();
+  }else{
+    score=Math.max(0,score-3);
+    updateHUD();
+    // flash the wrongly-targeted folder
+    const drop=folder.querySelector(".drop");
+    const ghost=document.createElement("div");
+    ghost.className="placed wrong"; ghost.textContent="✗";
+    drop.appendChild(ghost);
+    setTimeout(()=>ghost.remove(),650);
+    const right=CATS[dragEl.dataset.cat];
+    showToast(false,"נסו שוב 🤔",`"${dragEl.dataset.word}" לא שייך לכאן. חשבו: ${right.hint}.`);
+  }
+  dragEl=null;
+}
+
+let toastTimer=null;
+function showToast(ok,title,desc){
+  const t=$("toast");
+  t.className="toast show "+(ok?"ok":"err");
+  $("toastT").textContent=title;
+  $("toastD").textContent=desc;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove("show"), ok?3200:3800);
+}
+
+function updateHUD(){
+  $("score").textContent=score;
+  $("left").textContent=remaining;
+}
+
+function startTimer(){
+  startTime=Date.now();
+  timerId=setInterval(()=>{
+    const s=Math.floor((Date.now()-startTime)/1000);
+    $("timer").textContent=fmt(s);
+  },500);
+}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+
+function endGame(){
+  clearInterval(timerId);
+  const secs=startTime?Math.floor((Date.now()-startTime)/1000):0;
+  $("finalScore").textContent=score;
+  $("fCorrect").textContent=correctCount;
+  $("fTries").textContent=tries;
+  $("fTime").textContent=fmt(secs);
+  let stars= tries===0?"⭐⭐⭐": tries<=4?"⭐⭐":"⭐";
+  $("stars").textContent=stars;
+  let msg;
+  if(tries===0) msg="מושלם! מיינתם הכול נכון בלי טעות אחת. אלופים! 💪";
+  else if(tries<=4) msg="עבודה יפה מאוד! הבנתם היטב את ההבדל בין סוגי הקניין.";
+  else msg="כל הכבוד שסיימתם! שווה לחזור ולחדד את ההבדלים בין הסוגים.";
+  $("fMsg").textContent=msg;
+  $("overlay").classList.add("show");
+}
+
+function reset(){
+  clearInterval(timerId);
+  score=0; remaining=WORDS.length; tries=0; correctCount=0; startTime=null;
+  $("timer").textContent="00:00";
+  updateHUD();
+  $("overlay").classList.remove("show");
+  buildFolders(); buildPool();
+}
+
+/* ---- touch drag support for tablets/phones ---- */
+function addTouch(el){
+  let clone=null, cx=0, cy=0;
+  el.addEventListener("touchstart",e=>{
+    if(!startTime)startTimer();
+    dragEl=el;
+    const t=e.touches[0];
+    clone=el.cloneNode(true);
+    clone.style.position="fixed";clone.style.zIndex="99";clone.style.pointerEvents="none";
+    clone.style.width=el.offsetWidth+"px";clone.style.opacity="0.9";
+    document.body.appendChild(clone);
+    move(t);
+    el.classList.add("dragging");
+  },{passive:true});
+  el.addEventListener("touchmove",e=>{
+    if(!clone)return;
+    move(e.touches[0]);
+    highlight(e.touches[0]);
+  },{passive:true});
+  el.addEventListener("touchend",e=>{
+    el.classList.remove("dragging");
+    if(clone){clone.remove();clone=null;}
+    const t=e.changedTouches[0];
+    const target=document.elementFromPoint(t.clientX,t.clientY);
+    const folder=target&&target.closest?target.closest(".folder"):null;
+    document.querySelectorAll(".folder").forEach(f=>f.classList.remove("over"));
+    if(folder)handleDrop(folder,folder.dataset.cat);
+    else dragEl=null;
+  });
+  function move(t){cx=t.clientX;cy=t.clientY;clone.style.left=(cx-clone.offsetWidth/2)+"px";clone.style.top=(cy-clone.offsetHeight/2)+"px";}
+  function highlight(t){
+    const el2=document.elementFromPoint(t.clientX,t.clientY);
+    const folder=el2&&el2.closest?el2.closest(".folder"):null;
+    document.querySelectorAll(".folder").forEach(f=>f.classList.toggle("over",f===folder));
+  }
+}
+
+$("reset").addEventListener("click",reset);
+$("again").addEventListener("click",reset);
+
+buildFolders();
+buildPool();
+updateHUD();
+</script>
+</body>
+</html>
